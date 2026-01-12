@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026年 午年すごろく 決定版</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; width: 100%; background: #2d6a4f; overflow: hidden; }
+        body { font-family: 'Hiragino Kaku Gothic ProN', sans-serif; display: flex; flex-direction: column; }
+        
+        #board-container { 
+            position: relative; 
+            flex: 1; 
+            background: #fffef7; 
+            border: 10px solid #d4a373; 
+            border-radius: 20px; 
+            margin: 10px; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        
+        #svg-layer { 
+            position: absolute; 
+            top: 0; left: 0; 
+            width: 100%; height: 100%; 
+            z-index: 1; 
+            pointer-events: none;
+        }
+        
+        .cell { 
+            position: absolute; 
+            width: 110px; height: 75px; 
+            transform: translate(-50%, -50%); 
+            z-index: 5; 
+        }
+        .inner { 
+            background: white; 
+            border: 3px solid #555; 
+            border-radius: 12px; 
+            width: 100%; height: 100%; 
+            display: flex; flex-direction: column; 
+            align-items: center; justify-content: center; 
+            text-align: center; 
+            box-shadow: 4px 4px 0 rgba(0,0,0,0.1); 
+            padding: 4px;
+        }
+        .cell.start .inner { background: #ffd166; border-color: #e76f51; }
+        .cell.goal .inner { background: #ff6b6b; color: white; border-color: #c92a2a; }
+        .cell b { font-size: 11px; color: #333; margin-bottom: 2px; border-bottom: 1px solid #eee; width: 100%; }
+        .cell span { font-size: 10px; font-weight: bold; line-height: 1.2; color: #444; }
+        
+        .piece { 
+            position: absolute; 
+            font-size: 48px; 
+            z-index: 10; 
+            transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); 
+            transform: translate(-50%, -85%); 
+            pointer-events: none; 
+        }
+        
+        #dice-overlay { position: fixed; inset: 0; z-index: 2000; display: none; align-items: center; justify-content: center; pointer-events: none; }
+        .dice { 
+            width: 120px; height: 120px; background: white; border: 6px solid #333; border-radius: 20px; 
+            font-size: 4.5rem; display: flex; align-items: center; justify-content: center; font-weight: bold;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6); 
+        }
+        @keyframes diceDrop {
+            0% { transform: translateY(-100vh) scale(3) rotate(0deg); opacity: 0; }
+            60% { transform: translateY(0) scale(1) rotate(720deg); opacity: 1; }
+            75% { transform: translateY(-40px) scale(1.1) rotate(810deg); }
+            100% { transform: translateY(0) scale(1) rotate(900deg); }
+        }
+        .dice-anim { animation: diceDrop 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; }
+
+        #panel { background: #264653; color: white; padding: 20px; display: flex; flex-direction: column; align-items: center; border-top: 4px solid #e9c46a; }
+        #dice-btn { padding: 15px 80px; font-size: 1.8rem; background: #e76f51; color: white; border: none; border-radius: 50px; cursor: pointer; box-shadow: 0 6px 0 #9d0208; font-weight: bold; }
+        #dice-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #9d0208; }
+        #dice-btn:disabled { background: #666; opacity: 0.7; }
+
+        #home { position: fixed; inset: 0; background: #d62828; z-index: 3000; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;}
+        #event-popup { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 2500; display: none; align-items: center; justify-content: center; }
+        .popup-content { background: white; border-radius: 20px; padding: 30px; width: 380px; text-align: center; color: #333; box-shadow: 0 10px 50px rgba(0,0,0,0.5);}
+    </style>
+</head>
+<body>
+
+<div id="home">
+    <h1 style="font-size: 3rem; margin-bottom: 20px;">🐴 2026年 午年すごろく 🐴</h1>
+    <p style="margin-bottom: 30px; font-size: 1.2rem;">みんなで目標を語り合おう！</p>
+    <div style="display: flex; gap: 15px;">
+        <button onclick="startGame(2)" style="padding:15px 30px; font-size:1.4rem; cursor:pointer; background: #ffd166; border:none; border-radius:10px; font-weight:bold;">2人で遊ぶ</button>
+        <button onclick="startGame(3)" style="padding:15px 30px; font-size:1.4rem; cursor:pointer; background: #ffd166; border:none; border-radius:10px; font-weight:bold;">3人で遊ぶ</button>
+        <button onclick="startGame(4)" style="padding:15px 30px; font-size:1.4rem; cursor:pointer; background: #ffd166; border:none; border-radius:10px; font-weight:bold;">4人で遊ぶ</button>
+    </div>
+</div>
+
+<div id="board-container">
+    <svg id="svg-layer" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <path id="road-bg" d="" fill="none" stroke="#ffd166" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.5" />
+        <path id="road-line" d="" fill="none" stroke="#d4a373" stroke-width="0.8" stroke-dasharray="2,2" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+    <div id="cells-layer"></div>
+    <div id="dice-overlay"><div id="dice-ui" class="dice">?</div></div>
+</div>
+
+<div id="panel">
+    <div id="turn-info" style="font-size:1.6rem; margin-bottom:10px;">準備完了</div>
+    <button id="dice-btn" onclick="rollDice()">サイコロを振る 🎲</button>
+</div>
+
+<div id="event-popup">
+    <div class="popup-content">
+        <h2 id="popup-title" style="color:#d62828; font-size: 1.8rem; margin-bottom:15px;"></h2>
+        <p id="popup-text" style="font-size:1.4rem; margin-bottom:25px; font-weight:bold;"></p>
+        <button onclick="closePopup()" style="padding:12px 50px; background:#2d6a4f; color:white; border:none; border-radius:10px; cursor:pointer; font-weight:bold; font-size:1.2rem;">OK</button>
+    </div>
+</div>
+
+<script>
+    const steps = [
+        { x: 10, y: 15, t: "スタート", c: "2026年！元気に挨拶！", type: "start" },
+        { x: 30, y: 12, t: "1", c: "冬休みの思い出は？", type: "talk" },
+        { x: 50, y: 18, t: "2", c: "全員とハイタッチ！", type: "action" },
+        { x: 70, y: 12, t: "3", c: "おもちは何個食べた？", type: "talk" },
+        { x: 90, y: 18, t: "4 🐴", c: "馬のマネ「ヒヒーン！」", type: "horse" },
+        { x: 88, y: 45, t: "5", c: "今年の目標を言おう！", type: "talk" }, // 変更点
+        { x: 65, y: 55, t: "6 🥕", c: "人参発見！2マス進む", type: "bonus", move: 2 },
+        { x: 40, y: 45, t: "7", c: "好きな給食は何？", type: "talk" },
+        { x: 15, y: 55, t: "8", c: "隣の人を褒めよう！", type: "action" },
+        { x: 10, y: 80, t: "9 🐴", c: "馬のいいところとは！？", type: "horse" }, // 変更点
+        { x: 35, y: 88, t: "10", c: "お年玉は何に使う？", type: "talk" },
+        { x: 60, y: 80, t: "11", c: "みんなで拍手１０回", type: "action" }, // 変更点
+        { x: 82, y: 88, t: "12 💤", c: "ひと休み（1回休み）", type: "rest", skip: true },
+        { x: 92, y: 70, t: "ゴール", c: "おめでとう！今年もよろしく！", type: "goal" }
+    ];
+
+    const playerEmojis = ["🐎", "🫏", "🎠", "🦓"];
+    const playerNames = ["赤の馬", "青の馬", "緑の馬", "黄の馬"];
+    const playerColors = ["#ff6b6b", "#4cc9f0", "#4ade80", "#f9c74f"];
+    
+    let numPlayers = 2;
+    let positions = [];
+    let currentPlayer = 0;
+    let isRolling = false;
+    let skipTurn = [];
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(freq, type, dur) {
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
+    }
+
+    function startGame(n) {
+        numPlayers = n;
+        positions = Array(n).fill(0);
+        skipTurn = Array(n).fill(false);
+        document.getElementById("home").style.display = "none";
+        initBoard();
+        updateTurnInfo();
+    }
+
+    function initBoard() {
+        const cellsLayer = document.getElementById("cells-layer");
+        const roadBg = document.getElementById("road-bg");
+        const roadLine = document.getElementById("road-line");
+        
+        let pathD = `M ${steps[0].x} ${steps[0].y}`;
+        for(let i=1; i<steps.length; i++) pathD += ` L ${steps[i].x} ${steps[i].y}`;
+        roadBg.setAttribute("d", pathD);
+        roadLine.setAttribute("d", pathD);
+        
+        cellsLayer.innerHTML = "";
+        steps.forEach((s, i) => {
+            const el = document.createElement("div");
+            el.className = `cell ${s.type}`;
+            el.style.left = s.x + "%"; el.style.top = s.y + "%";
+            el.innerHTML = `<div class="inner"><b>${s.t}</b><span>${s.c}</span></div>`;
+            cellsLayer.appendChild(el);
+        });
+        
+        document.querySelectorAll(".piece").forEach(p => p.remove());
+        for (let i = 0; i < numPlayers; i++) {
+            const p = document.createElement("div");
+            p.className = "piece"; p.id = `piece-${i}`;
+            p.textContent = playerEmojis[i];
+            p.style.filter = `drop-shadow(3px 3px 0px ${playerColors[i]})`;
+            document.getElementById("board-container").appendChild(p);
+            updatePiece(i);
+        }
+    }
+
+    function updatePiece(idx) {
+        const s = steps[positions[idx]];
+        const p = document.getElementById(`piece-${idx}`);
+        const offset = (idx - (numPlayers-1)/2) * 25;
+        p.style.left = `calc(${s.x}% + ${offset}px)`;
+        p.style.top = s.y + "%";
+    }
+
+    function rollDice() {
+        if (isRolling) return;
+        if (skipTurn[currentPlayer]) {
+            skipTurn[currentPlayer] = false;
+            showPopup("お休み", `${playerNames[currentPlayer]}さんは1回休みです。`, nextTurn);
+            return;
+        }
+        isRolling = true;
+        document.getElementById("dice-btn").disabled = true;
+        const overlay = document.getElementById("dice-overlay");
+        const ui = document.getElementById("dice-ui");
+        overlay.style.display = "flex";
+        ui.classList.remove("dice-anim");
+        void ui.offsetWidth;
+        ui.classList.add("dice-anim");
+        
+        let rollCount = 0;
+        const rollInt = setInterval(() => {
+            ui.textContent = Math.floor(Math.random()*6)+1;
+            playSound(500 + Math.random()*200, 'square', 0.05);
+            if(++rollCount > 10) clearInterval(rollInt);
+        }, 70);
+
+        setTimeout(() => {
+            const res = Math.floor(Math.random()*6)+1;
+            ui.textContent = res;
+            playSound(200, 'sine', 0.4);
+            setTimeout(() => { overlay.style.display = "none"; movePiece(res); }, 900);
+        }, 850);
+    }
+
+    function movePiece(n) {
+        let count = 0;
+        const int = setInterval(() => {
+            positions[currentPlayer] = Math.min(positions[currentPlayer] + 1, steps.length - 1);
+            updatePiece(currentPlayer);
+            playSound(600, 'sine', 0.1);
+            if(++count >= n || positions[currentPlayer] >= steps.length - 1) {
+                clearInterval(int);
+                setTimeout(checkCell, 500);
+            }
+        }, 350);
+    }
+
+    function checkCell() {
+        const s = steps[positions[currentPlayer]];
+        if (positions[currentPlayer] >= steps.length - 1) {
+            showPopup("ゴール！！", `${playerNames[currentPlayer]}の優勝です！あけましておめでとう！`, () => location.reload());
+            return;
+        }
+        showPopup(s.t, s.c, () => {
+            if (s.move) {
+                positions[currentPlayer] = Math.min(positions[currentPlayer] + s.move, steps.length - 1);
+                updatePiece(currentPlayer);
+                nextTurn();
+            } else if (s.skip) {
+                skipTurn[currentPlayer] = true; nextTurn();
+            } else { nextTurn(); }
+        });
+    }
+
+    function showPopup(t, c, cb) {
+        document.getElementById("popup-title").textContent = t;
+        document.getElementById("popup-text").textContent = c;
+        document.getElementById("event-popup").style.display = "flex";
+        window.currentCb = cb;
+    }
+
+    function closePopup() {
+        document.getElementById("event-popup").style.display = "none";
+        if(window.currentCb) window.currentCb();
+    }
+
+    function nextTurn() {
+        currentPlayer = (currentPlayer + 1) % numPlayers;
+        updateTurnInfo();
+        isRolling = false;
+        document.getElementById("dice-btn").disabled = false;
+    }
+
+    function updateTurnInfo() {
+        document.getElementById("turn-info").innerHTML = 
+            `<span style="color:${playerColors[currentPlayer]}; filter: drop-shadow(1px 1px 1px #fff);">${playerEmojis[currentPlayer]}</span> ${playerNames[currentPlayer]}の番`;
+    }
+</script>
+</body>
+</html>
